@@ -167,14 +167,82 @@ const FOOTBALL_URL = 'https://neonbet-api.saymondaymon1.workers.dev/';
 let football = [], matchLoad = 'idle', loadedAt = 0, matchError = '', matchPage = 1, matchQuery = '', matchFilter = 'all';
 const PAGE_SIZE = 24;
 const nbCountries={'England':'Англия','Spain':'Испания','Italy':'Италия','Germany':'Германия','France':'Франция','Russia':'Россия','Portugal':'Португалия','Netherlands':'Нидерланды','Australia':'Австралия','Bolivia':'Боливия','Antigua-And-Barbuda':'Антигуа и Барбуда','Trinidad-and-Tobago':'Тринидад и Тобаго','Brazil':'Бразилия','Argentina':'Аргентина','World':'Мир','Turkey':'Турция'};
-const nbLeagueNames={'Premier League':'Премьер-лига','La Liga':'Ла Лига','Serie A':'Серия А','Bundesliga':'Бундеслига','Ligue 1':'Лига 1','UEFA Champions League':'Лига чемпионов','UEFA Europa League':'Лига Европы','Premier Division':'Премьер-дивизион','Pro League':'Профессиональная лига','Primera División':'Примера','A-League':'А-Лига'};
+const nbLeagueNames={'Copa del Rey':'Кубок Испании','UEFA Europa Conference League':'Лига конференций','UEFA Conference League':'Лига конференций','League Cup':'Кубок английской лиги','Premier League':'Премьер-лига','La Liga':'Ла Лига','Serie A':'Серия А','Bundesliga':'Бундеслига','Ligue 1':'Лига 1','UEFA Champions League':'Лига чемпионов','UEFA Europa League':'Лига Европы','Premier Division':'Премьер-дивизион','Pro League':'Профессиональная лига','Primera División':'Примера','A-League':'А-Лига'};
 const nbCountry=x=>Object.hasOwn(nbCountries,x)?nbCountries[x]:x||'';
 const nbLeague=x=>Object.hasOwn(nbLeagueNames,x)?nbLeagueNames[x]:x||'';
 const nbRound=x=>String(x||'Нет данных').replace(/^Regular Season\b/,'Регулярный сезон').replace(/^Group Stage\b/,'Групповой этап');
 const nbTop=new Set([2,3,39,140,135,78,61,235,94,88]);
 const nbCategoryRank={live:0,upcoming:1,finished:2,other:3};
 function nbCompare(a,b){return nbCategoryRank[matchCategory(a)]-nbCategoryRank[matchCategory(b)]||Number(nbIsFavorite(b))-Number(nbIsFavorite(a))||Number(nbTop.has(b.league?.id))-Number(nbTop.has(a.league?.id))||(Date.parse(a.fixture?.date)||0)-(Date.parse(b.fixture?.date)||0)}
-function nbSearchText(m){return [m.teams?.home?.name,m.teams?.away?.name,m.league?.name,m.league?.country,nbCountry(m.league?.country),nbLeague(m.league?.name)].join(' ').toLocaleLowerCase('ru')}
+function nbFold(value){return String(value??'').toLowerCase().replace(/ё/g,'е').normalize('NFD').replace(/([a-z])[\u0300-\u036f]+/g,'$1').normalize('NFC').replace(/[^\p{L}\p{N}]+/gu,' ').trim()}
+const nbSearchAliases=new Map(Object.entries({
+  "FC Andorra": "Андорра",
+  "Tenerife": "Тенерифе",
+  "Cadiz": "Кадис",
+  "Sporting Gijon": "Спортинг Хихон",
+  "Real Ávila": "Реал Авила",
+  "Real Madrid": "Реал Мадрид",
+  "Granada CF": "Гранада",
+  "Athletic Club": "Атлетик Бильбао",
+  "Ajax": "Аякс",
+  "Getafe": "Хетафе",
+  "Atalanta": "Аталанта",
+  "Mjallby AIF": "Мьельбю",
+  "Kauno Žalgiris": "Кауно Жальгирис",
+  "SC Freiburg": "Фрайбург",
+  "Fleetwood Town": "Флитвуд Таун",
+  "Everton": "Эвертон",
+  "Borac Banja Luka": "Борац Баня Лука",
+  "Riga": "Рига",
+  "SC Braga": "Брага",
+  "Egnatia Rrogozhinë": "Эгнатия",
+  "FK Crvena Zvezda": "Црвена Звезда",
+  "Trabzonspor": "Трабзонспор",
+  "CSKA Sofia": "ЦСКА София",
+  "FC Thun": "Тун",
+  "Gent": "Гент",
+  "Brann": "Бранн",
+  "Inter Club d'Escaldes": "Интер Эскальдес",
+  "Aarhus": "Орхус",
+  "FK Jablonec": "Яблонец",
+  "FC Iberia 1999": "Иберия 1999",
+  "FC Lugano": "Лугано",
+  "St. Truiden": "Сент Трюйден",
+  "FC Midtjylland": "Мидтьюлланн",
+  "HNK Hajduk Split": "Хайдук Сплит",
+  "Monaco": "Монако",
+  "Lincoln Red Imps FC": "Линкольн Ред Импс",
+  "FC Nordsjaelland": "Норшелланн",
+  "KuPS": "Купс",
+  "Pafos": "Пафос",
+  "Heart Of Midlothian": "Хартс",
+  "Panathinaikos": "Панатинаикос",
+  "Brighton": "Брайтон",
+  "Twente": "Твенте",
+  "Kairat Almaty": "Кайрат Алматы",
+  "Universitatea Craiova": "Университатя Крайова",
+  "FC Copenhagen": "Копенгаген",
+  "Barcelona": "Барселона Барса",
+  "Atletico Madrid": "Атлетико Мадрид",
+  "Arsenal": "Арсенал",
+  "Chelsea": "Челси",
+  "Manchester United": "Манчестер Юнайтед МЮ",
+  "Manchester City": "Манчестер Сити",
+  "Liverpool": "Ливерпуль",
+  "Bayern Munich": "Бавария Мюнхен",
+  "Borussia Dortmund": "Боруссия Дортмунд",
+  "Paris Saint Germain": "Пари Сен Жермен ПСЖ",
+  "Juventus": "Ювентус",
+  "AC Milan": "Милан",
+  "Inter": "Интер Милан",
+  "Napoli": "Наполи",
+  "Roma": "Рома"
+}).map(([key,val])=>[nbFold(key),nbFold(val)]));
+function nbSearchText(m){
+  const teams=[m.teams?.home?.name,m.teams?.away?.name].map(nbFold);
+  return [...teams,...teams.map(name=>nbSearchAliases.get(name)),nbFold([m.league?.name,m.league?.country,nbCountry(m.league?.country),nbLeague(m.league?.name)].join(' '))].join(' ')
+}
+function nbMatchesQuery(m,terms){const haystack=nbSearchText(m);return terms.every(term=>haystack.includes(term))}
 
 const liveCodes = new Set(['1H','HT','2H','ET','BT','P','LIVE']);
 const finishedCodes = new Set(['FT','AET','PEN','AWD','WO']);
@@ -192,7 +260,7 @@ function matchCard(m){
  const venue=[fixture.venue?.name,fixture.venue?.city].filter(Boolean).join(', ');
  return `<details data-nb-match="${Number.isSafeInteger(fixture.id)?fixture.id:''}" class="match-card ${live?'is-live':''}"><summary><div class="match-meta">${logo(league.logo,true)}<small>${esc([nbCountry(league.country),nbLeague(league.name)].filter(Boolean).join(' · ')||'Футбол')}</small>${live?'<span class="match-badge">В ИГРЕ</span>':''}</div><div class="match-team">${logo(home.logo)}<span>${esc(home.name||'Команда 1')}</span><strong class="match-score">${score(m.goals?.home)}</strong></div><div class="match-team">${logo(away.logo)}<span>${esc(away.name||'Команда 2')}</span><strong class="match-score">${score(m.goals?.away)}</strong></div><div class="match-state ${live?'live':''}"><span>${esc(status)} · ${esc(matchTime(m))}</span><span class="match-open">Подробнее</span></div></summary><div class="match-details"><div class="nb-team-favs">${nbTeamButton(home)}${nbTeamButton(away)}</div><dl>${detailRow('Тур',nbRound(league.round))}${detailRow('Стадион',venue||'Нет данных')}${detailRow('Судья',fixture.referee||'Нет данных')}${detailRow('Счёт к перерыву',pairScore(m.score?.halftime))}${detailRow('Основное время',pairScore(m.score?.fulltime))}${detailRow('Доп. время',pairScore(m.score?.extratime))}${detailRow('Пенальти',pairScore(m.score?.penalty))}</dl><p>Данные · ${feedCredit()}. Возможна задержка до часа.</p>${Number.isSafeInteger(fixture.id)?`<button onclick="arenaEnter(${fixture.id})">💬 Обсудить матч</button>`:''}</div></details>`
 }
-function updateMatchList(reset=false){if(reset)matchPage=1;const el=document.getElementById('match-list');if(!el)return;const q=matchQuery.trim().toLocaleLowerCase('ru');const filtered=football.filter(m=>(!nbOnlyFavorites||nbIsFavorite(m))&&(matchFilter==='all'||matchCategory(m)===matchFilter)&&(!q||nbSearchText(m).includes(q))).sort(nbCompare);const pages=Math.max(1,Math.ceil(filtered.length/PAGE_SIZE));matchPage=Math.min(pages,Math.max(1,matchPage));const start=(matchPage-1)*PAGE_SIZE;el.innerHTML=filtered.length?`<p class="match-count"><small>Найдено: ${filtered.length} · Показано ${start+1}–${Math.min(start+PAGE_SIZE,filtered.length)}</small></p><div class="grid matches-grid">${filtered.slice(start,start+PAGE_SIZE).map(matchCard).join('')}</div>${pages>1?`<div class="match-actions"><button onclick="changeMatchPage(-1)" ${matchPage===1?'disabled':''}>Назад</button><small>Страница ${matchPage} из ${pages}</small><button onclick="changeMatchPage(1)" ${matchPage===pages?'disabled':''}>Далее</button></div>`:''}`:'<p>Матчи не найдены. Попробуй изменить фильтр или поиск.</p>'}
+function updateMatchList(reset=false){if(reset)matchPage=1;const el=document.getElementById('match-list');if(!el)return;const q=nbFold(matchQuery).split(' ').filter(Boolean);const filtered=football.filter(m=>(!nbOnlyFavorites||nbIsFavorite(m))&&(matchFilter==='all'||matchCategory(m)===matchFilter)&&(!q.length||nbMatchesQuery(m,q))).sort(nbCompare);const pages=Math.max(1,Math.ceil(filtered.length/PAGE_SIZE));matchPage=Math.min(pages,Math.max(1,matchPage));const start=(matchPage-1)*PAGE_SIZE;el.innerHTML=filtered.length?`<p class="match-count"><small>Найдено: ${filtered.length} · Показано ${start+1}–${Math.min(start+PAGE_SIZE,filtered.length)}</small></p><div class="grid matches-grid">${filtered.slice(start,start+PAGE_SIZE).map(matchCard).join('')}</div>${pages>1?`<div class="match-actions"><button onclick="changeMatchPage(-1)" ${matchPage===1?'disabled':''}>Назад</button><small>Страница ${matchPage} из ${pages}</small><button onclick="changeMatchPage(1)" ${matchPage===pages?'disabled':''}>Далее</button></div>`:''}`:'<p>Матчи не найдены. Попробуй изменить фильтр или поиск.</p>'}
 function changeMatchPage(delta){matchPage+=delta;updateMatchList();document.getElementById('match-list')?.scrollIntoView({block:'start'})}
 function renderMatches(){v.innerHTML=`<section class="hero match-hero"><small>NEONBET · ФУТБОЛ</small><h2>Матчи сегодня</h2><p>${esc(moscowDate())} · Московское время</p><p class="match-note"><small>Расписание и результаты · ${feedCredit()}. Возможна задержка до часа. Ставки и платежи недоступны.</small></p></section><section class="match-panel"><div class="match-actions"><strong>Футбольные события</strong><button onclick="nbRefresh(true)" ${matchLoad==='loading'?'disabled':''}>${matchLoad==='loading'?'Загрузка…':'Обновить'}</button></div>${matchLoad==='loading'?'<p role="status">Получаем матчи…</p>':matchLoad==='error'?`<p role="alert">${esc(matchError)}</p>`:matchLoad==='ready'?`<p class="match-received"><small>Получено приложением: ${esc(new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit'}).format(new Date(loadedAt)))} МСК</small></p><div class="nb-filter"><button aria-pressed="${nbOnlyFavorites}" onclick="nbOnlyFavorites=!nbOnlyFavorites;this.setAttribute('aria-pressed',String(nbOnlyFavorites));updateMatchList(true)">★ Только избранное</button></div><div class="match-tools"><input id="match-search" type="search" placeholder="Команда, лига, страна" aria-label="Поиск матчей" value="${esc(matchQuery)}" oninput="matchQuery=this.value;updateMatchList(true)"><select aria-label="Статус матча" onchange="matchFilter=this.value;updateMatchList(true)">${[['all','Все матчи'],['upcoming','Предстоящие'],['live','В игре'],['finished','Завершённые'],['other','Другие']].map(([id,label])=>`<option value="${id}" ${matchFilter===id?'selected':''}>${label}</option>`).join('')}</select></div><div id="match-list"></div>`:''}</section>`;if(matchLoad==='ready')updateMatchList();if(matchLoad==='idle')loadFootball()}
 async function loadFootball(force=false){if(matchLoad==='loading')return;if(!force&&matchLoad==='ready'&&Date.now()-loadedAt<300000)return;matchLoad='loading';if(tab==='Матчи'||tab==='Спорт')renderMatches();if(tab==='Главная')updateHomeMatches();const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),15000);try{const r=await fetch(FOOTBALL_URL,{signal:controller.signal,cache:'no-store'});if(!r.ok)throw new Error('Сервер вернул ошибку '+r.status+'. Попробуй обновить позже.');const data=await r.json();if(!Array.isArray(data))throw new Error('Сервер не вернул список матчей.');football=data.filter(m=>m&&m.fixture&&m.teams).sort((a,b)=>(Date.parse(a.fixture.date)||0)-(Date.parse(b.fixture.date)||0));loadedAt=Date.now();matchPage=1;matchLoad='ready'}catch(e){matchLoad='error';matchError=e.name==='AbortError'?'Сервер не ответил вовремя. Попробуй обновить.':e instanceof SyntaxError?'Сервер вернул данные в неожиданном формате.':e.message==='Failed to fetch'?'Не удалось подключиться к серверу. Проверь интернет и попробуй снова.':String(e.message||'Не удалось загрузить матчи.')}finally{clearTimeout(timer);if(tab==='Матчи'||tab==='Спорт')renderMatches();if(tab==='Главная'){updateHomeMatches();nbHomePersonal()}if(tab==='Турниры')renderLeagues();if(tab==='Трибуна'&&!liveTVOpen)renderArena()}}
